@@ -12,7 +12,7 @@ the command printed.
 ## A source file
 
 ```sou
-module shop.cart exposing ( Cart, LineItem, lineTotal )
+module shop.cart exposing ( Cart, LineItem, LineTotal )
 
 import List ( sum )
 
@@ -20,8 +20,8 @@ import List ( sum )
 data LineItem = { sku: String, quantity: Int, unitPrice: Int }
 data Cart = { items: List<LineItem> }
 
-behavior lineTotal : (cart: Cart) -> Int
-let lineTotal (cart) =
+behavior LineTotal : (cart: Cart) -> Int
+let LineTotal (cart) =
     sum(List.map(line -> line.quantity * line.unitPrice, cart.items))
 ```
 
@@ -271,16 +271,16 @@ data Submitted = { requester: EmployeeId, plannedCost: Amount, submittedAt: Date
 data Rejected = { reason: String }
 
 // Injected: no `let`, so Java supplies the implementation.
-behavior now : () -> DateTime
+behavior Now : () -> DateTime
 
-behavior submit : (request: Draft) -> Submitted | Rejected
+behavior Submit : (request: Draft) -> Submitted | Rejected
     constructs Submitted, Rejected
-    depends on now
+    depends on Now
 
-let submit (request, now) = {
+let Submit (request, Now) = {
     guard request.plannedCost <= 100000
         else Rejected { reason = "high_cost" }
-    Submitted { ...request, submittedAt = now() }
+    Submitted { ...request, submittedAt = Now() }
 }
 ```
 
@@ -289,7 +289,7 @@ behavior may return. `Rejected` is ordinary data in that sum, not an exception a
 wrapper. The `let` of the same name is the implementation. Its parameters are the behavior's,
 followed by one parameter for each entry in `depends on`.
 
-A behavior with no `let` is injected. `now` has no implementation in Souther, and Java supplies one.
+A behavior with no `let` is injected. `Now` has no implementation in Souther, and Java supplies one.
 This is the only way a behavior reaches a clock, a database or a network. A behavior that calls an
 injected one names it in `depends on`, and the compiler checks the clause in both directions.
 Naming a dependency you do not use is E1603, and using one you did not name is E1602.
@@ -300,11 +300,11 @@ behavior with a `let` the clause is optional, and when written it must match the
 ```text
 -- INSUFFICIENT CONSTRUCTION AUTHORITY  E1002 -constructs.sou:5:1
 
-5| behavior submit : (request: Draft, at: DateTime) -> Submitted | Rejected
+5| behavior Submit : (request: Draft, at: DateTime) -> Submitted | Rejected
    ^
 
-Behavior `submit` constructs `Rejected` but does not declare `constructs Rejected`.
-Hint: Add `constructs Rejected` to `submit`, or stop constructing Rejected here.
+Behavior `Submit` constructs `Rejected` but does not declare `constructs Rejected`.
+Hint: Add `constructs Rejected` to `Submit`, or stop constructing Rejected here.
 ```
 
 ## Expressions
@@ -315,10 +315,10 @@ data Cart = { items: List<LineItem> }
 data Priced = { total: Int, label: String }
 data EmptyCart
 
-behavior price : (cart: Cart) -> Priced | EmptyCart
+behavior Price : (cart: Cart) -> Priced | EmptyCart
     constructs Priced
 
-let price (cart) = {
+let Price (cart) = {
     guard List.length(cart.items) >= 1 else EmptyCart
     let total =
         cart.items
@@ -339,7 +339,7 @@ library functions take the collection or string last for this reason, so a chain
 bottom. A closure is written `line -> ...`. The `++` operator joins two strings or two lists.
 
 ```sh
-souther run pricing.sou --behavior price \
+souther run pricing.sou --behavior Price \
   --input '{"items":[{"sku":"apple","quantity":2,"unitPrice":150}]}'
 ```
 
@@ -369,26 +369,26 @@ Hint: Add a case for: Rejected
 ## Composition with `>->`
 
 ```sou
-module shop.members exposing ( MemberId, Member, Card, lookupAndFormat : Card | NoMember )
+module shop.members exposing ( MemberId, Member, Card, LookupAndFormat : Card | NoMember )
 
 data MemberId = String
 data Member = { id: MemberId, name: String }
 data Card = { line: String }
 
 // Injected: Java reads the member from a database.
-behavior findMember : (id: MemberId) -> Member | NoMember
+behavior FindMember : (id: MemberId) -> Member | NoMember
 
-behavior formatMember : (m: Member) -> Card
+behavior FormatMember : (m: Member) -> Card
     constructs Card
-let formatMember (m) = Card { line = m.id.value ++ " " ++ m.name }
+let FormatMember (m) = Card { line = m.id.value ++ " " ++ m.name }
 
-behavior lookupAndFormat = findMember >-> formatMember
+behavior LookupAndFormat = FindMember >-> FormatMember
 ```
 
 `>->` chains behaviors into a pipeline, and the pipeline is itself a behavior. Routing is decided by
 type. Of the cases the first stage returns, the next stage receives the ones its input accepts.
 Every other case leaves the pipeline at that point and becomes part of the pipeline's output. Here
-`formatMember` takes a `Member`, so `NoMember` skips it and `lookupAndFormat` returns
+`FormatMember` takes a `Member`, so `NoMember` skips it and `LookupAndFormat` returns
 `Card | NoMember`.
 
 ```text
@@ -412,25 +412,25 @@ data PricedCart = { total: Int }
 data EmptyCart
 
 // Injected: Java looks the price up.
-behavior currentPrice : (sku: Sku) -> Int
+behavior CurrentPrice : (sku: Sku) -> Int
 
-behavior quote : (cart: Cart) -> PricedCart | EmptyCart
+behavior Quote : (cart: Cart) -> PricedCart | EmptyCart
     constructs PricedCart
-    depends on currentPrice
+    depends on CurrentPrice
 
-let quote (cart, currentPrice) = {
+let Quote (cart, CurrentPrice) = {
     guard cart.open && List.length(cart.items) >= 1 else EmptyCart
     PricedCart { total =
         cart.items
-            |> List.map(line -> line.quantity * currentPrice(line.sku))
+            |> List.map(line -> line.quantity * CurrentPrice(line.sku))
             |> List.sum }
 }
 
-fake currentPrice
+fake CurrentPrice
     | (Sku("apple")) -> 150
     | _              -> 100
 
-example quote
+example Quote
     | "two apples -> a priced cart" :
         (Cart { open = true, items = [ LineItem { sku = Sku("apple"), quantity = 2 } ] })
         -> PricedCart { total = 300 }
@@ -474,14 +474,14 @@ souther examples quote.sou
 
 ```text
 quote                                                    measurement: complete
-  currentPrice             injected      rows 0    pending 0
+  CurrentPrice             injected      rows 0    pending 0
     signature   not applicable (this behavior's output is not a sum)
     partition   not applicable (the rules of this behavior divide no position)
       · divided no way: sku
     border      not applicable (the rules of this behavior draw no line)
     branch      not applicable (this behavior has no body)
     replacement not applicable (this behavior has no body)
-  quote                    implemented   rows 3    pending 0
+  Quote                    implemented   rows 3    pending 0
     signature   out specified 2/2  observed 2/2  verified 2/2
     partition   axes 2   equivalence partitions 4/4
       · divided no way: cart.items[*].sku
@@ -489,11 +489,11 @@ quote                                                    measurement: complete
     combination pairs 2/2
     border      borders 1   obligations 2/3
       ! no row is at an IN point (comparison@15:48)
-          · read as quote/List.length(cart.items): in 1 < List.length(cart.items)
+          · read as Quote/List.length(cart.items): in 1 < List.length(cart.items)
       · no OUT point is owed at List.length(cart.items) = 0 (comparison@15:48): excluded — no value can stand there
     stops       may stop 0   not resolved 3
       · stop not resolved: 18:47; whether a run stops in something it works out is not determined: it is none of the operations this compiler tells apart; a run may stop at what is worked out at 18:47
-      · stop not resolved: 18:49; whether a run stops in something it works out is not determined: it is none of the operations this compiler tells apart; a run may stop at the call of currentPrice at 18:49; currentPrice has no body in the model to read
+      · stop not resolved: 18:49; whether a run stops in something it works out is not determined: it is none of the operations this compiler tells apart; a run may stop at the call of CurrentPrice at 18:49; CurrentPrice has no body in the model to read
       · stop not resolved: 19:16; whether a run stops in something it works out is not determined: it is none of the operations this compiler tells apart; a run may stop at what is worked out at 19:16
     branch      2/2
     decision    rules 2   taken 2
@@ -511,13 +511,13 @@ adequacy: not satisfied
 ```sou
 module shop.app
 
-import shop.members ( Member, formatMember )
+import shop.members ( Member, FormatMember )
 
 data Greeting = { text: String }
 
-behavior greet : (m: Member) -> Greeting
+behavior Greet : (m: Member) -> Greeting
     constructs Greeting
-let greet (m) = Greeting { text = "hello " ++ m.name }
+let Greet (m) = Greeting { text = "hello " ++ m.name }
 ```
 
 ```sh
@@ -527,14 +527,14 @@ souther compile members.sou app.sou -d out
 ```text
 -- MODULE ERROR  E1507 --------------------------app.sou:3:1
 
-3| import shop.members ( Member, formatMember )
+3| import shop.members ( Member, FormatMember )
    ^
 
-`formatMember` is not exposed by `shop.members`.
+`FormatMember` is not exposed by `shop.members`.
 ```
 
 `exposing` is the module's contract. The `shop.members` module from the previous section exposes
-`Member` and `lookupAndFormat` and keeps `formatMember` to itself, so another module cannot reach
+`Member` and `LookupAndFormat` and keeps `FormatMember` to itself, so another module cannot reach
 it, by import or by qualified name. A behavior's `let` is never exposed. Other modules see the
 declaration and call it. A module with no `exposing` clause publishes everything it declares.
 

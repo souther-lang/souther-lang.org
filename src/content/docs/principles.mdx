@@ -57,10 +57,10 @@ data Activated = EmailAddress
 data Unactivated = EmailAddress
 data Email = Activated | Unactivated
 
-behavior notify : (to: Activated, subject: String) -> Sent
+behavior Notify : (to: Activated, subject: String) -> Sent
 ```
 
-An `Unactivated` address cannot accidentally be passed to `notify`. When a new state is added,
+An `Unactivated` address cannot accidentally be passed to `Notify`. When a new state is added,
 exhaustive matches identify the places that must decide what it means.
 
 ## Business outcomes are ordinary data
@@ -70,7 +70,7 @@ domain case alongside `Withdrawn`, rather than an exception or an error wrapper 
 language.
 
 ```sou
-behavior withdraw : (request: WithdrawRequest)
+behavior Withdraw : (request: WithdrawRequest)
     -> Withdrawn | InsufficientFunds | NoAccount
 ```
 
@@ -87,7 +87,7 @@ That gives every important value an auditable origin: it was decoded at a bounda
 constructed by one of the behaviors named in the model.
 
 ```sou
-behavior submit : (request: Draft, submittedAt: String)
+behavior Submit : (request: Draft, submittedAt: String)
     -> Submitted | Rejected
     constructs Submitted, Rejected
 ```
@@ -102,12 +102,12 @@ Anything that reaches the outside world is supplied as an injected behavior and 
 `depends on`.
 
 ```sou
-behavior currentBalance : (account: AccountNo) -> Balance | NoAccount
+behavior CurrentBalance : (account: AccountNo) -> Balance | NoAccount
 
-behavior readBalance : (account: AccountNo) -> Balance | NoAccount
-    depends on currentBalance
+behavior ReadBalance : (account: AccountNo) -> Balance | NoAccount
+    depends on CurrentBalance
 
-let readBalance (account, currentBalance) = currentBalance(account)
+let ReadBalance (account, CurrentBalance) = CurrentBalance(account)
 ```
 
 This makes dependencies a property of the model instead of a package convention. It also leaves a
@@ -120,7 +120,7 @@ previous output it can handle; all other outcomes leave the mainline and appear 
 type.
 
 ```sou
-behavior lookupAndFormat = findMember >-> formatMember
+behavior LookupAndFormat = FindMember >-> FormatMember
 ```
 
 Nothing has to be branded as an “error.” The same domain case can continue in one pipeline and

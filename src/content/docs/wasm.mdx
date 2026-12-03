@@ -122,12 +122,12 @@ data Priced = { subtotal: Decimal, discount: Decimal, shipping: Decimal, total: 
 
 data EmptyCart
 
-behavior price : (cart: Cart) -> Priced | EmptyCart
+behavior Price : (cart: Cart) -> Priced | EmptyCart
     constructs Priced
 
 let lineTotal (line: Line): Decimal = Decimal.fromInt(line.quantity) * line.unitPrice
 
-let price (cart) = {
+let Price (cart) = {
     guard List.length(cart.lines) >= 1 else EmptyCart
     let subtotal: Decimal = List.sum(List.map(lineTotal, cart.lines))
     let discount: Decimal = match cart.member with
@@ -231,7 +231,7 @@ export interface Bound {
   readonly program: souther.Program;
   readonly modules: {
     readonly cart: {
-      price(cart: Cart): souther.Reading<{ readonly type: "EmptyCart" } | ({ readonly type: "Priced" } & Priced)>;
+      Price(cart: Cart): souther.Reading<{ readonly type: "EmptyCart" } | ({ readonly type: "Priced" } & Priced)>;
     };
   };
   readonly decode: { readonly cart: { readonly Cart: souther.Decoder<Cart>; /* one per type */ } };
@@ -251,14 +251,14 @@ import { load, type Bound } from "./cart.ts";
 const bound: Bound = await load("/cart.wasm");
 
 const cart = bound.form.cart.Cart.decode({ lines, member });
-const answer = cart.issues !== undefined ? cart : bound.modules.cart.price(cart.value);
+const answer = cart.issues !== undefined ? cart : bound.modules.cart.Price(cart.value);
 
 if (answer.issues === undefined && answer.value.type === "Priced") {
   show(answer.value.total.toString());
 }
 ```
 
-`price` returns a `Reading`. For a basket of two items at 1500.00 with a Premium membership, the value is:
+`Price` returns a `Reading`. For a basket of two items at 1500.00 with a Premium membership, the value is:
 
 ```json
 {
@@ -310,7 +310,7 @@ A core module exports these functions. The listing is `wasm-tools print cart.was
 (export "__souther_failure_generation" (func 123))
 (export "cabi_realloc" (func 182))
 (export "__souther_decode" (func 277))
-(export "cart.price" (func 276))
+(export "cart.Price" (func 276))
 ```
 
 A behavior is exported as `<module>.<behavior>`. Strings cross as a pointer and a length into the exported memory. The host writes the arguments as one JSON array into a buffer from `__ronto_alloc`, calls the export, and reads one JSON object back. The object is `{"value": ...}` or `{"issues": [...]}`.
@@ -334,12 +334,12 @@ module rates
 
 data Pair = String
 
-behavior today : (pair: Pair) -> Decimal
+behavior Today : (pair: Pair) -> Decimal
 
-behavior convert : (pair: Pair, amount: Decimal) -> Decimal
-    depends on today
+behavior Convert : (pair: Pair, amount: Decimal) -> Decimal
+    depends on Today
 
-let convert (pair, amount, today) = amount * today(pair)
+let Convert (pair, amount, Today) = amount * Today(pair)
 ```
 
 ```sh
@@ -370,11 +370,11 @@ In JavaScript, pass the implementation to `load` under `"<module>.<behavior>"`. 
 
 ```ts
 const rates = await load("/rates.wasm", {
-  "rates.today": (pair) => today[pair],
+  "rates.Today": (pair) => today[pair],
 });
 ```
 
-With `today` returning `150.25`, `convert("USDJPY", 10.00)` returns:
+With `Today` returning `150.25`, `Convert("USDJPY", 10.00)` returns:
 
 ```json
 { "value": "1502.5" }
@@ -393,10 +393,10 @@ module pending
 
 data Order = { total: Decimal }
 
-behavior approve : (order: Order) -> Bool
-    depends on limit
+behavior Approve : (order: Order) -> Bool
+    depends on Limit
 
-behavior limit : () -> Decimal
+behavior Limit : () -> Decimal
 ```
 
 ```sh
@@ -404,10 +404,10 @@ souther compile --target wasm src -o pending.wasm
 ```
 
 ```text
-this backend does not write that yet: pending.approve is not written, so there is nothing to emit for it
+this backend does not write that yet: pending.Approve is not written, so there is nothing to emit for it
 ```
 
-The exit status is 1 and no file is written. The JVM target compiles the same file, because a JVM host can inject `approve` as a whole. Write the `let`, or move the behavior out of the program you compile for wasm.
+The exit status is 1 and no file is written. The JVM target compiles the same file, because a JVM host can inject `Approve` as a whole. Write the `let`, or move the behavior out of the program you compile for wasm.
 
 ## Example
 

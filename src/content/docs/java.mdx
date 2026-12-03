@@ -19,7 +19,7 @@ module example.account exposing
     ( AccountNo, Amount, Balance, WithdrawRequest
     , Withdrawn, InsufficientFunds, NoAccount, CorruptStoredData
     , AccountStatus, Active, Frozen
-    , withdraw, settle, currentBalance
+    , Withdraw, Settle, CurrentBalance
     )
 
 data AccountNo = String
@@ -50,11 +50,11 @@ data NoAccount
 // kept inside the module: not in exposing
 data AuditLine = { account: AccountNo, note: String }
 
-behavior withdraw : (request: WithdrawRequest, current: Balance)
+behavior Withdraw : (request: WithdrawRequest, current: Balance)
     -> Withdrawn | InsufficientFunds
     constructs Withdrawn, InsufficientFunds, Balance
 
-let withdraw (request, current) = {
+let Withdraw (request, current) = {
     guard current.value >= request.amount.value
         else InsufficientFunds { shortfall = request.amount.value - current.value }
     Withdrawn { account = request.account
@@ -62,16 +62,16 @@ let withdraw (request, current) = {
 }
 
 // injected: Java supplies the implementation
-behavior currentBalance : (account: AccountNo)
+behavior CurrentBalance : (account: AccountNo)
     -> Balance | NoAccount | CorruptStoredData
 
-behavior settle : (request: WithdrawRequest)
+behavior Settle : (request: WithdrawRequest)
     -> Withdrawn | InsufficientFunds | NoAccount | CorruptStoredData
-    depends on currentBalance
+    depends on CurrentBalance
     constructs Withdrawn, InsufficientFunds, Balance
 
-let settle (request, currentBalance) =
-    match currentBalance(request.account) with
+let Settle (request, CurrentBalance) =
+    match CurrentBalance(request.account) with
         | NoAccount -> NoAccount
         | CorruptStoredData -> CorruptStoredData
         | Balance as current -> {
@@ -201,7 +201,7 @@ the compiler.
 
 A behavior whose requirement set is empty has a static `of()` factory. A behavior with one input
 extends `souther.runtime.Behavior<In, Out>` and inherits `apply(In)`. A behavior with two or more
-inputs declares `apply(A, B, ...)` directly, one argument per input. `withdraw` takes two inputs,
+inputs declares `apply(A, B, ...)` directly, one argument per input. `Withdraw` takes two inputs,
 so Java calls `apply(request, current)` and switches over the sealed `WithdrawResult`.
 
 ```java
@@ -364,8 +364,8 @@ public final class MapCurrentBalance extends CurrentBalance {
 ```
 
 A composed behavior that depends on injected ones has a static `bind(...)` factory instead of
-`of()`. It takes one implementation per dependency named in `depends on`. `settle` depends on
-`currentBalance`, so `Settle.bind` takes one `CurrentBalance`.
+`of()`. It takes one implementation per dependency named in `depends on`. `Settle` depends on
+`CurrentBalance`, so `Settle.bind` takes one `CurrentBalance`.
 
 ```java
 Settle settle = Settle.bind(new MapCurrentBalance(Map.of("A-1", 100L, "A-2", -7L)));
